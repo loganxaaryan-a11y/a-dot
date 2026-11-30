@@ -20,7 +20,7 @@ function boot(width=800,height=600){
   context.window=context;
   vm.createContext(context);
   // Expose lexical game functions only in this test VM, never in the published page.
-  const expose=`window.audit={reset,update,render,updateHint,updateSkipOffer,noteProgress,recordSkip,showHint,computeHintProfile,buildHintRead,buildDimensionProfile,dimensionTitle,buildStrategyProfile,buildCrossGameRead,buildDirectorCuts,buildPlayProfile,reportText,sessionJSON,setupNBack,setupTracking,mirrorDown,
+  const expose=`window.audit={reset,update,render,updateHint,updateSkipOffer,noteProgress,recordSkip,showHint,computeHintProfile,buildHintRead,buildDimensionProfile,dimensionTitle,buildStrategyProfile,buildCrossGameRead,buildDirectorCuts,buildPlayProfile,buildRunBadges,buildRunMoments,buildNextChallenge,reportText,sessionJSON,setupNBack,setupTracking,mirrorDown,
     enterMaze(){reset();phase='maze';mazeMetrics.start=0;updateHint();updateSkipOffer()},
     tick(t){activeTime=t;updateHint();updateSkipOffer()},
     time(t){activeTime=t},pointer(down){pointer.down=down},
@@ -149,5 +149,23 @@ test('public page metadata accurately describes the game without implying psycho
   assert.match(html,/<meta name="description" content="[^"]*Eight interactive games[^"]*" \/>/);
   assert.match(html,/<link rel="canonical" href="https:\/\/loganxaaryan-a11y\.github\.io\/a-dot\/" \/>/);
   assert.match(html,/<meta property="og:description" content="[^"]*Not a diagnosis, score or personality test\." \/>/);
-  assert.match(html,/<meta name="twitter:card" content="summary" \/>/);
+  assert.match(html,/<meta name="twitter:card" content="summary(_large_image)?" \/>/);
+});
+test('gamified field marks and highlight reel never fabricate feats on unplayed runs and unlock on observed feats',()=>{
+  g.reset();
+  let p=g.buildPlayProfile();
+  assert.equal(g.buildRunBadges(p,p.strategies).length,0);
+  assert.equal(g.buildRunMoments(p,p.strategies).length,0);
+  const s=g.state();
+  s.orbitMetrics.attempts=2;s.orbitMetrics.hits=2;s.orbitMetrics.rounds=[{round:1,attempts:[{hit:true,bullseye:true,multiplier:1.68,wait:1.2,timingError:4,points:168}]}];
+  s.ravenMetrics.attempts=2;s.ravenMetrics.correct=2;s.ravenMetrics.hardestCleared=6;s.ravenMetrics.answers=[{level:6,correct:true,response:2.1,rule:'cancellation · quarter-turn'}];
+  s.nbackMetrics.totalCues=9;s.nbackMetrics.correctPositions=9;s.nbackMetrics.maxPerfectSpan=9;
+  p=g.buildPlayProfile();
+  const badges=g.buildRunBadges(p,p.strategies),names=badges.map(b=>b.name);
+  assert.ok(names.includes('Dead-Center Cut'));
+  assert.ok(names.includes('High-Stakes Nerve'));
+  assert.ok(names.includes('Rule Cracker'));
+  assert.ok(names.includes('9-Step Echo'));
+  assert.ok(g.buildRunMoments(p,p.strategies).length>=1);
+  assert.ok(g.buildNextChallenge(p,p.strategies,1).title.length>5);
 });
